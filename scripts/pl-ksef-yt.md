@@ -17,8 +17,8 @@
 ```text
 #Reklama — Poniższe linki do narzędzi to linki partnerskie (afiliacyjne). Korzystając z nich, wspierasz kanał bez żadnych dodatkowych kosztów.
 
-▶ Załóż konto Make.com (serwer UE): {{MAKE_AFFILIATE_URL}}
-▶ Formularz zgłoszeń / korekt NIP dla klientów (Tally): {{TALLY_AFFILIATE_URL}}
+▶ Załóż konto Make.com (serwer UE): https://www.make.com/en/register?pc=iberiatools
+▶ Formularz zgłoszeń / korekt NIP dla klientów (Tally — opcjonalny link w przyszłości)
 ▶ Pobierz darmowy Blueprint JSON (GitHub): https://github.com/IberiaTools/eu-einvoice-make-blueprints
 ```
 

@@ -183,14 +183,18 @@ test('Make.com Blueprints: valid JSON, Blueprint v1 schema, unique IDs, zero bro
   }
 });
 
-test('README and FR/PL/RO YouTube Script Packs: required sections, affiliate placeholders, native disclosures', () => {
+const MAKE_AFFILIATE_URL = 'https://www.make.com/en/register?pc=iberiatools';
+
+test('README and FR/PL/RO YouTube Script Packs: required sections, live Make.com affiliate link, native disclosures', () => {
   const readmePath = path.join(ROOT, 'README.md');
   assert.ok(fs.existsSync(readmePath), 'Missing README.md');
   const readme = fs.readFileSync(readmePath, 'utf8');
 
-  assert.ok(readme.includes('STAGED — PENDING MAKE.COM AFFILIATE LINK'), 'README.md missing staged status marker');
-  assert.ok(readme.includes('{{MAKE_AFFILIATE_URL}}'), 'README.md missing {{MAKE_AFFILIATE_URL}} placeholder');
-  assert.ok(readme.includes('{{TALLY_AFFILIATE_URL}}'), 'README.md missing {{TALLY_AFFILIATE_URL}} placeholder');
+  assert.ok(readme.includes('LIVE — MAKE.COM AFFILIATE WIRED'), 'README.md missing live affiliate status marker');
+  assert.ok(!readme.includes('STAGED — PENDING MAKE.COM AFFILIATE LINK'), 'README.md still has stale staged status marker');
+  assert.ok(readme.includes(MAKE_AFFILIATE_URL), 'README.md missing verified Make.com affiliate URL');
+  assert.ok(!readme.includes('{{MAKE_AFFILIATE_URL}}'), 'README.md still contains {{MAKE_AFFILIATE_URL}} placeholder');
+  assert.ok(!readme.includes('{{TALLY_AFFILIATE_URL}}'), 'README.md still contains raw {{TALLY_AFFILIATE_URL}} placeholder');
 
   for (const bp of EXPECTED_BLUEPRINTS) {
     assert.ok(readme.includes(bp.file), `README.md missing reference to ${bp.file}`);
@@ -202,8 +206,9 @@ test('README and FR/PL/RO YouTube Script Packs: required sections, affiliate pla
     const content = fs.readFileSync(absPath, 'utf8');
 
     assert.ok(content.includes(s.disclosure), `${s.file}: missing mandatory disclosure ${s.disclosure}`);
-    assert.ok(content.includes('{{MAKE_AFFILIATE_URL}}'), `${s.file}: missing {{MAKE_AFFILIATE_URL}}`);
-    assert.ok(content.includes('{{TALLY_AFFILIATE_URL}}'), `${s.file}: missing {{TALLY_AFFILIATE_URL}}`);
+    assert.ok(content.includes(MAKE_AFFILIATE_URL), `${s.file}: missing verified Make.com affiliate URL`);
+    assert.ok(!content.includes('{{MAKE_AFFILIATE_URL}}'), `${s.file}: still contains {{MAKE_AFFILIATE_URL}}`);
+    assert.ok(!content.includes('{{TALLY_AFFILIATE_URL}}'), `${s.file}: still contains raw {{TALLY_AFFILIATE_URL}}`);
     assert.ok(/00:00/.test(content), `${s.file}: missing chapter timestamps`);
 
     for (const marker of s.nativeMarkers) {
@@ -221,7 +226,8 @@ test('OPSEC & Secrets Hygiene: zero hardcoded secrets, real emails, personal nam
     { label: 'Stripe live/test key', regex: /\b[sp]k_(live|test)_[A-Za-z0-9]{16,}\b/ },
     { label: 'Slack bot token', regex: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/ },
     { label: 'Google API key', regex: /\bAIza[0-9A-Za-z_-]{20,}\b/ },
-    { label: 'Fake Make affiliate URL', regex: /make\.com\/[a-z]{2}\/register\?pc=/i },
+    { label: 'Unauthorized Make affiliate URL', regex: /make\.com\/[a-z]{2}\/register\?pc=(?!iberiatools\b)/i },
+    { label: 'Stale MAKE_AFFILIATE_URL placeholder', regex: /\{\{MAKE_AFFILIATE_URL\}\}/ },
     { label: 'Fake Tally affiliate URL', regex: /tally\.so\/\?(ref|via)=/i }
   ];
 

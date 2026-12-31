@@ -17,8 +17,8 @@
 ```text
 #Publicité — Certains liens ci-dessous sont des liens d'affiliation : si vous créez un compte via ces liens, je peux percevoir une commission sans aucun surcoût pour vous.
 
-▶ Créer un compte Make.com (hébergement UE disponible) : {{MAKE_AFFILIATE_URL}}
-▶ Formulaire de signalement / collecte fournisseurs (Tally) : {{TALLY_AFFILIATE_URL}}
+▶ Créer un compte Make.com (hébergement UE disponible) : https://www.make.com/en/register?pc=iberiatools
+▶ Formulaire de signalement / collecte fournisseurs (Tally — lien optionnel à venir)
 ▶ Télécharger le Blueprint JSON gratuit (GitHub) : https://github.com/IberiaTools/eu-einvoice-make-blueprints
 ```
 
@@ -63,7 +63,7 @@ Enfin, le module 4 `Set Variables` nettoie les espaces et caractères parasites 
 ### [01:25 - 02:15] Étape 2 : Le Routeur de conformité SIREN & TVA FR
 « C'est ici que vous gagnez des heures chaque semaine. Le module 5 est un **Router** à deux branches :  
 - **Branche haute (Conforme) :** Un filtre vérifie simultanément trois conditions : le SIREN correspond exactement à 9 chiffres (`^\d{9}$`), la TVA correspond au format français (`^FR[A-Z0-9]{2}\d{9}$`), et le numéro de facture existe. Si tout est bon, Make ajoute une ligne dans votre registre Google Sheets et archive le PDF/A-3 dans votre dossier Google Drive avec un nom normalisé.  
-- **Branche basse (Anomalie) :** Dès qu'une de ces conditions échoue, Make envoie un message détaillé sur Slack pour prévenir l'équipe comptable, suivi d'un e-mail d'alerte indiquant exactement quel champ manque. Vous pouvez même joindre un formulaire Tally (`{{TALLY_AFFILIATE_URL}}`) pour que le fournisseur renvoie sa facture corrigée. »
+- **Branche basse (Anomalie) :** Dès qu'une de ces conditions échoue, Make envoie un message détaillé sur Slack pour prévenir l'équipe comptable, suivi d'un e-mail d'alerte indiquant exactement quel champ manque. Vous pouvez même joindre un formulaire Tally *(lien optionnel à venir)* pour que le fournisseur renvoie sa facture corrigée. »
 
 ### [02:15 - 03:00] Étape 3 : Importer le Blueprint en 30 secondes
 « Pour l'installer chez vous : ouvrez votre espace Make.com via le lien en description (`#Publicité`), créez un nouveau scénario, cliquez sur les trois points en bas puis **Import Blueprint**, et sélectionnez `fr-facturx-pdf-xml-router.json`. Connectez votre messagerie, votre Google Sheets, votre Google Drive et votre Slack — aucune clé API n'est stockée dans le fichier.  

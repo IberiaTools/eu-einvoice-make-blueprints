@@ -17,8 +17,8 @@
 ```text
 #Publicitate — Unele dintre linkurile de mai jos sunt linkuri de afiliere. Dacă îți creezi cont prin ele, pot primi un comision fără niciun cost suplimentar pentru tine.
 
-▶ Creează cont Make.com (server UE): {{MAKE_AFFILIATE_URL}}
-▶ Formular rapid raportare erori CUI / facturi (Tally): {{TALLY_AFFILIATE_URL}}
+▶ Creează cont Make.com (server UE): https://www.make.com/en/register?pc=iberiatools
+▶ Formular rapid raportare erori CUI / facturi (Tally — link opțional viitor)
 ▶ Descarcă Blueprint-ul JSON gratuit (GitHub): https://github.com/IberiaTools/eu-einvoice-make-blueprints
 ```
 

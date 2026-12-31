@@ -1,7 +1,7 @@
 # EU E-Invoicing Make.com Blueprints (`Factur-X` · `KSeF FA(3)` · `RO e-Factura`)
 
-> **STATUS: `STAGED — PENDING MAKE.COM AFFILIATE LINK`**
-> All 3 Make.com Blueprint v1 JSON scenarios, automated validation tests, and localized FR/PL/RO YouTube script packs are ready. Replace `{{MAKE_AFFILIATE_URL}}` and `{{TALLY_AFFILIATE_URL}}` once affiliate links are approved.
+> **STATUS: `LIVE — MAKE.COM AFFILIATE WIRED`**
+> All 3 Make.com Blueprint v1 JSON scenarios, automated validation tests, and localized FR/PL/RO YouTube script packs are live with the verified Make.com affiliate link (`https://www.make.com/en/register?pc=iberiatools`). Optional Tally intake form link remains noted as an optional future link.
 
 Importable, zero-code **Make.com** automation blueprints for mandatory European B2B e-invoicing workflows in **France**, **Poland**, and **Romania** — designed for accountants, SMEs, and WooCommerce merchants.
 
@@ -23,13 +23,13 @@ Importable, zero-code **Make.com** automation blueprints for mandatory European 
 
 ## Quick Import into Make.com
 
-1. Create or open your Make.com EU workspace (`eu1.make.com`): **{{MAKE_AFFILIATE_URL}}**
-2. Optional client intake / error triage form template: **{{TALLY_AFFILIATE_URL}}**
+1. Create or open your Make.com EU workspace (`eu1.make.com`): **https://www.make.com/en/register?pc=iberiatools** *(Affiliate link — `#Affiliate` / `#Publicité` / `#Reklama` / `#Publicitate`)*
+2. Optional client intake / error triage form template: Tally *(optional future link — unlinked)*
 3. In Make.com, click **Scenarios → Create a new scenario → More (`...`) → Import Blueprint**.
 4. Upload one of the `.json` files from `blueprints/`.
 5. Replace all `{{...}}` connection & endpoint placeholders (Email/Google Sheets/Drive/Slack connections, Fakturownia subdomain/token, ANAF SPV OAuth token, Factur-X extractor URL) inside the Make UI before turning the scenario **ON**.
 
-> **Affiliate Disclosure:** Links marked `{{MAKE_AFFILIATE_URL}}` and `{{TALLY_AFFILIATE_URL}}` are placeholder slots for affiliate/partner links (`#Publicité` / `#Reklama` / `#Publicitate` / `#Publicidad`).
+> **Affiliate Disclosure:** The Make.com registration link above (`https://www.make.com/en/register?pc=iberiatools`) is an affiliate/partner link (`#Affiliate` / `#Publicité` / `#Reklama` / `#Publicitate` / `#Publicidad`). Using it supports this open-source blueprint pack at no extra cost to you.
 
 ---
 
@@ -65,7 +65,7 @@ The test suite verifies:
 - Globally unique module IDs across top-level and router-nested branches
 - Zero broken `{{moduleId.field}}` references (every referenced module ID exists upstream)
 - Localized FR, PL, and RO copy in blueprints and YouTube script packs
-- Affiliate placeholder hygiene (`{{MAKE_AFFILIATE_URL}}`, `{{TALLY_AFFILIATE_URL}}`) and zero hardcoded secrets/PII (`OPSEC_HITS=0`)
+- Verified Make.com affiliate link hygiene (`https://www.make.com/en/register?pc=iberiatools`, zero unresolved template placeholders) and zero hardcoded secrets/PII (`OPSEC_HITS=0`)
 
 ---
 

@@ -5,6 +5,10 @@
 
 Importable, zero-code **Make.com** automation blueprints for mandatory European B2B e-invoicing workflows in **France**, **Poland**, and **Romania** — designed for accountants, SMEs, and WooCommerce merchants.
 
+👉 **[Open the Live EU E-Invoicing Deadline & Blueprint Readiness Helper (100% Client-Side) →](https://iberiatools-hub.iberiatools.workers.dev/eu-einvoicing-make-blueprints)**
+
+![EU E-Invoicing Deadline and Blueprint Readiness Helper Preview](assets/preview-eu-einvoice-hub.png)
+
 ---
 
 ## Included Blueprints (Make Blueprint v1)

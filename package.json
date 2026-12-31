@@ -1,0 +1,22 @@
+{
+  "name": "eu-einvoice-make-blueprints",
+  "version": "1.0.0",
+  "description": "Importable Make.com e-invoicing compliance blueprints for France (Factur-X), Poland (KSeF FA(3)), and Romania (RO e-Factura ANAF SPV).",
+  "private": false,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/validate_blueprints.mjs"
+  },
+  "keywords": [
+    "make-com",
+    "factur-x",
+    "ksef",
+    "e-factura",
+    "einvoicing",
+    "en-16931",
+    "ro-cius",
+    "automation"
+  ],
+  "author": "IberiaTools",
+  "license": "MIT"
+}

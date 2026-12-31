@@ -1,0 +1,329 @@
+{
+  "name": "FR Factur-X (EN 16931) — PDF/A-3 Email/Drive Extractor & SIREN/TVA Router",
+  "flow": [
+    {
+      "id": 1,
+      "module": "email:TriggerWatchEmails",
+      "version": 8,
+      "parameters": {
+        "account": "{{MAKE_EMAIL_CONNECTION_ID}}",
+        "folder": "INBOX",
+        "criteria": "ALL",
+        "markSeen": true,
+        "maxResults": 10
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Surveiller les e-mails Factur-X entrants (PDF/A-3)"
+        },
+        "expect": [
+          {
+            "name": "account",
+            "type": "account:email",
+            "label": "Connexion messagerie",
+            "required": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "{{FACTURX_XML_EXTRACTOR_URL}}",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{FACTURX_EXTRACTOR_API_KEY}}"
+          },
+          {
+            "name": "Accept",
+            "value": "application/xml"
+          }
+        ],
+        "bodyType": "multipart_form_data",
+        "fields": [
+          {
+            "name": "file",
+            "fileName": "{{1.attachments[1].fileName}}",
+            "data": "{{1.attachments[1].data}}"
+          },
+          {
+            "name": "standard",
+            "value": "EN16931"
+          }
+        ],
+        "timeout": 15,
+        "shareCookies": false,
+        "parseResponse": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Extraire le XML factur-x.xml du PDF/A-3"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "xml:ParseXML",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "xml": "{{2.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Parser le XML CII EN 16931 (CrossIndustryInvoice)"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "numero_facture",
+            "value": "{{3.CrossIndustryInvoice.ExchangedDocument.ID}}"
+          },
+          {
+            "name": "siren_emetteur",
+            "value": "{{replace(3.CrossIndustryInvoice.SupplyChainTradeTransaction.ApplicableHeaderTradeAgreement.SellerTradeParty.SpecifiedLegalOrganization.ID; \"/[^0-9]/g\"; \"\")}}"
+          },
+          {
+            "name": "tva_intracom",
+            "value": "{{upper(replace(3.CrossIndustryInvoice.SupplyChainTradeTransaction.ApplicableHeaderTradeAgreement.SellerTradeParty.SpecifiedTaxRegistration.ID; \"/\\s+/g\"; \"\"))}}"
+          },
+          {
+            "name": "montant_ttc",
+            "value": "{{3.CrossIndustryInvoice.SupplyChainTradeTransaction.ApplicableHeaderTradeSettlement.SpecifiedTradeSettlementHeaderMonetarySummation.GrandTotalAmount}}"
+          },
+          {
+            "name": "devise",
+            "value": "{{ifempty(3.CrossIndustryInvoice.SupplyChainTradeTransaction.ApplicableHeaderTradeSettlement.InvoiceCurrencyCode; \"EUR\")}}"
+          },
+          {
+            "name": "date_emission",
+            "value": "{{3.CrossIndustryInvoice.ExchangedDocument.IssueDateTime.DateTimeString}}"
+          },
+          {
+            "name": "profil_facturx",
+            "value": "{{3.CrossIndustryInvoice.ExchangedDocumentContext.GuidelineSpecifiedDocumentContextParameter.ID}}"
+          },
+          {
+            "name": "expediteur_email",
+            "value": "{{1.from}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Normaliser SIREN, TVA FR et totaux EN 16931"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Routeur conformité SIREN / TVA FR"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "google-sheets:addRow",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_GOOGLE_SHEETS_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "spreadsheetId": "{{FR_FACTURX_LEDGER_SHEET_ID}}",
+                "sheetId": "Factures_Valides",
+                "values": {
+                  "0": "{{4.date_emission}}",
+                  "1": "{{4.numero_facture}}",
+                  "2": "{{4.siren_emetteur}}",
+                  "3": "{{4.tva_intracom}}",
+                  "4": "{{4.montant_ttc}}",
+                  "5": "{{4.devise}}",
+                  "6": "{{4.profil_facturx}}",
+                  "7": "{{4.expediteur_email}}",
+                  "8": "CONFORME_EN16931"
+                },
+                "insertDataOption": "INSERT_ROWS",
+                "valueInputOption": "USER_ENTERED"
+              },
+              "filter": {
+                "name": "SIREN (9 chiffres) et TVA FR valides",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.siren_emetteur}}",
+                      "b": "^\\d{9}$",
+                      "o": "text:matchpattern"
+                    },
+                    {
+                      "a": "{{4.tva_intracom}}",
+                      "b": "^FR[A-Z0-9]{2}\\d{9}$",
+                      "o": "text:matchpattern"
+                    },
+                    {
+                      "a": "{{4.numero_facture}}",
+                      "o": "exist"
+                    }
+                  ]
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": -160,
+                  "name": "Enregistrer la facture conforme dans Google Sheets"
+                }
+              }
+            },
+            {
+              "id": 7,
+              "module": "google-drive:uploadAFile",
+              "version": 3,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_GOOGLE_DRIVE_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "destination": "drive",
+                "folderId": "{{FR_FACTURX_ARCHIVE_FOLDER_ID}}",
+                "fileName": "FacturX_{{4.siren_emetteur}}_{{4.numero_facture}}.pdf",
+                "data": "{{1.attachments[1].data}}",
+                "convert": false
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": -160,
+                  "name": "Archiver le PDF/A-3 conforme sur Google Drive"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 8,
+              "module": "slack:CreateMessage",
+              "version": 4,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_SLACK_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "channel": "{{FR_ALERTS_SLACK_CHANNEL_ID}}",
+                "text": "[ALERTE FACTUR-X] Facture {{4.numero_facture}} non conforme (expéditeur : {{4.expediteur_email}}). SIREN reçu : '{{4.siren_emetteur}}' | TVA reçue : '{{4.tva_intracom}}'. Vérification manuelle requise avant intégration PDP/PPF."
+              },
+              "filter": {
+                "name": "Anomalie SIREN, TVA ou numéro manquant",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.siren_emetteur}}",
+                      "b": "^\\d{9}$",
+                      "o": "text:notmatchpattern"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{4.tva_intracom}}",
+                      "b": "^FR[A-Z0-9]{2}\\d{9}$",
+                      "o": "text:notmatchpattern"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{4.numero_facture}}",
+                      "o": "notexist"
+                    }
+                  ]
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 160,
+                  "name": "Alerte Slack équipe comptable (FR)"
+                }
+              }
+            },
+            {
+              "id": 9,
+              "module": "email:ActionSendEmail",
+              "version": 8,
+              "parameters": {
+                "account": "{{MAKE_EMAIL_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "to": [
+                  "{{FR_ACCOUNTING_ALERT_EMAIL}}"
+                ],
+                "subject": "[Factur-X Exception] SIREN ou TVA FR manquant — Facture {{4.numero_facture}}",
+                "content": "<p>Bonjour,</p><p>Une facture reçue de <strong>{{4.expediteur_email}}</strong> n'a pas pu être validée au format <strong>Factur-X EN 16931</strong> :</p><ul><li>Numéro : {{4.numero_facture}}</li><li>SIREN extrait : {{4.siren_emetteur}}</li><li>TVA intracommunautaire : {{4.tva_intracom}}</li><li>Montant TTC : {{4.montant_ttc}} {{4.devise}}</li></ul><p>Merci de demander une réémission conforme au fournisseur avant archivage fiscal.</p>",
+                "contentType": "html"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": 160,
+                  "name": "Envoyer notification d'anomalie par e-mail"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}

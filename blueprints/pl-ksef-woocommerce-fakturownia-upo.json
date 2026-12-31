@@ -1,0 +1,328 @@
+{
+  "name": "PL KSeF FA(3) — WooCommerce -> Fakturownia/inFakt API -> UPO Poll & Rejection Alert",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": "{{MAKE_WOOCOMMERCE_KSEF_WEBHOOK_ID}}",
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Webhook WooCommerce: Zamówienie zrealizowane (Order Completed)"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "order_id",
+            "value": "{{1.id}}"
+          },
+          {
+            "name": "nip_nabywcy",
+            "value": "{{replace(1.billing.nip; \"/[^0-9]/g\"; \"\")}}"
+          },
+          {
+            "name": "buyer_name",
+            "value": "{{ifempty(1.billing.company; 1.billing.first_name + \" \" + 1.billing.last_name)}}"
+          },
+          {
+            "name": "buyer_email",
+            "value": "{{1.billing.email}}"
+          },
+          {
+            "name": "total_gross",
+            "value": "{{1.total}}"
+          },
+          {
+            "name": "currency",
+            "value": "{{ifempty(1.currency; \"PLN\")}}"
+          },
+          {
+            "name": "ksef_schema",
+            "value": "FA(3)"
+          },
+          {
+            "name": "issue_date",
+            "value": "{{formatDate(now; \"YYYY-MM-DD\")}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Transformacja pól NIP i schematu FA(3)"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://{{FAKTUROWNIA_SUBDOMAIN}}.fakturownia.pl/invoices.json",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "name": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"api_token\":\"{{FAKTUROWNIA_API_TOKEN}}\",\"invoice\":{\"kind\":\"vat\",\"number\":null,\"sell_date\":\"{{2.issue_date}}\",\"issue_date\":\"{{2.issue_date}}\",\"payment_to\":\"{{2.issue_date}}\",\"buyer_name\":\"{{2.buyer_name}}\",\"buyer_tax_no\":\"{{2.nip_nabywcy}}\",\"buyer_email\":\"{{2.buyer_email}}\",\"currency\":\"{{2.currency}}\",\"ksef_auto_send\":true,\"ksef_schema\":\"{{2.ksef_schema}}\",\"positions\":[{\"name\":\"Zamówienie WooCommerce #{{2.order_id}}\",\"tax\":23,\"total_price_gross\":\"{{2.total_gross}}\",\"quantity\":1}]}}",
+        "timeout": 15,
+        "shareCookies": false,
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Wystaw fakturę i wyślij do KSeF (Fakturownia / inFakt API)"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "util:FunctionSleep",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "duration": 10
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Odczekaj 10 s na przetworzenie bramki KSeF"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://{{FAKTUROWNIA_SUBDOMAIN}}.fakturownia.pl/invoices/{{3.data.id}}.json?api_token={{FAKTUROWNIA_API_TOKEN}}",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "timeout": 15,
+        "shareCookies": false,
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Pobierz status KSeF oraz numer referencyjny UPO"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Router statusu KSeF (UPO vs Odrzucenie)"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 7,
+              "module": "google-sheets:addRow",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_GOOGLE_SHEETS_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "spreadsheetId": "{{PL_KSEF_UPO_SHEET_ID}}",
+                "sheetId": "Rejestr_KSeF_UPO",
+                "values": {
+                  "0": "{{2.issue_date}}",
+                  "1": "{{2.order_id}}",
+                  "2": "{{2.nip_nabywcy}}",
+                  "3": "{{2.buyer_name}}",
+                  "4": "{{5.data.number}}",
+                  "5": "{{5.data.ksef_reference_number}}",
+                  "6": "{{5.data.ksef_status}}",
+                  "7": "{{2.total_gross}}",
+                  "8": "{{2.currency}}"
+                },
+                "insertDataOption": "INSERT_ROWS",
+                "valueInputOption": "USER_ENTERED"
+              },
+              "filter": {
+                "name": "KSeF zaakceptowana — numer UPO obecny",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{5.data.ksef_status}}",
+                      "b": "accepted",
+                      "o": "text:equal"
+                    },
+                    {
+                      "a": "{{5.data.ksef_reference_number}}",
+                      "o": "exist"
+                    }
+                  ]
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": -160,
+                  "name": "Zapisz numer referencyjny KSeF UPO w Google Sheets"
+                }
+              }
+            },
+            {
+              "id": 8,
+              "module": "email:ActionSendEmail",
+              "version": 8,
+              "parameters": {
+                "account": "{{MAKE_EMAIL_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "to": [
+                  "{{2.buyer_email}}"
+                ],
+                "subject": "Potwierdzenie faktury KSeF {{5.data.number}} — UPO {{5.data.ksef_reference_number}}",
+                "content": "<p>Dzień dobry,</p><p>Faktura do zamówienia WooCommerce <strong>#{{2.order_id}}</strong> została pomyślnie przesłana do Krajowego Systemu e-Faktur (schemat <strong>FA(3)</strong>).</p><ul><li>Numer faktury: {{5.data.number}}</li><li>NIP nabywcy: {{2.nip_nabywcy}}</li><li>Numer referencyjny KSeF / UPO: <strong>{{5.data.ksef_reference_number}}</strong></li><li>Kwota brutto: {{2.total_gross}} {{2.currency}}</li></ul>",
+                "contentType": "html"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": -160,
+                  "name": "Wyślij potwierdzenie UPO e-mailem"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 9,
+              "module": "slack:CreateMessage",
+              "version": 4,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_SLACK_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "channel": "{{PL_ALERTS_SLACK_CHANNEL_ID}}",
+                "text": "[BŁĄD KSeF FA(3)] Zamówienie WooCommerce #{{2.order_id}} (NIP: {{2.nip_nabywcy}}) nie uzyskało UPO. Status: '{{5.data.ksef_status}}'. Szczegóły błędu: {{5.data.ksef_error}}"
+              },
+              "filter": {
+                "name": "KSeF odrzucona lub brak UPO",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{5.data.ksef_status}}",
+                      "b": "accepted",
+                      "o": "text:notequal"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{5.data.ksef_reference_number}}",
+                      "o": "notexist"
+                    }
+                  ]
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": 160,
+                  "name": "Alert Slack o odrzuceniu w KSeF (PL)"
+                }
+              }
+            },
+            {
+              "id": 10,
+              "module": "email:ActionSendEmail",
+              "version": 8,
+              "parameters": {
+                "account": "{{MAKE_EMAIL_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "to": [
+                  "{{PL_ACCOUNTING_ALERT_EMAIL}}"
+                ],
+                "subject": "[PILNE KSeF FA(3)] Odrzucenie faktury dla zamówienia #{{2.order_id}}",
+                "content": "<p>Uwaga,</p><p>Faktura dla zamówienia <strong>#{{2.order_id}}</strong> (NIP: {{2.nip_nabywcy}}) nie została zaakceptowana w systemie KSeF:</p><ul><li>Status KSeF: {{5.data.ksef_status}}</li><li>Komunikat błędu: {{5.data.ksef_error}}</li></ul><p>Zweryfikuj poprawność numeru NIP i pól FA(3) przed ponowną wysyłką.</p>",
+                "contentType": "html"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 160,
+                  "name": "Eskalacja odrzucenia KSeF do księgowości"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}

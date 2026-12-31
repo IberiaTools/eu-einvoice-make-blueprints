@@ -1,0 +1,389 @@
+{
+  "name": "RO e-Factura (ANAF SPV) — 5-Working-Day RO_CIUS UBL 2.1 Deadline Monitor",
+  "flow": [
+    {
+      "id": 1,
+      "module": "google-sheets:searchRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "{{MAKE_GOOGLE_SHEETS_CONNECTION_ID}}"
+      },
+      "mapper": {
+        "spreadsheetId": "{{RO_EFACTURA_LEDGER_SHEET_ID}}",
+        "sheetId": "Facturi_Emise",
+        "filter": [
+          [
+            {
+              "a": "anaf_status",
+              "b": "accepted",
+              "o": "text:notequal"
+            }
+          ]
+        ],
+        "limit": 100
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Verificare zilnică facturi emise neconfirmate ANAF SPV"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "numar_factura",
+            "value": "{{1.numar_factura}}"
+          },
+          {
+            "name": "cui_client",
+            "value": "{{1.cui_client}}"
+          },
+          {
+            "name": "data_emitere",
+            "value": "{{1.data_emitere}}"
+          },
+          {
+            "name": "index_incarcare_spv",
+            "value": "{{1.index_incarcare_spv}}"
+          },
+          {
+            "name": "row_number",
+            "value": "{{1.__ROW_NUMBER__}}"
+          },
+          {
+            "name": "working_days_elapsed",
+            "value": "{{floor(dateDifference(now; parseDate(1.data_emitere; \"YYYY-MM-DD\"); \"days\") * 5 / 7)}}"
+          },
+          {
+            "name": "days_remaining",
+            "value": "{{5 - floor(dateDifference(now; parseDate(1.data_emitere; \"YYYY-MM-DD\"); \"days\") * 5 / 7)}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Calcul vechime zile lucrătoare vs termen 5 zile RO_CIUS"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.anaf.ro/prod/FCTEL/rest/stareMesaj?id_incarcare={{2.index_incarcare_spv}}",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{ANAF_SPV_OAUTH_TOKEN}}"
+          },
+          {
+            "name": "Accept",
+            "value": "application/xml"
+          }
+        ],
+        "timeout": 15,
+        "shareCookies": false,
+        "parseResponse": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Interogare stareMesaj ANAF SPV (RO_CIUS UBL 2.1)"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "xml:ParseXML",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "xml": "{{3.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Parsare răspuns XML ANAF SPV"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Router stare ANAF SPV (>=4 zile / ok / nok)"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "slack:CreateMessage",
+              "version": 4,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_SLACK_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "channel": "{{RO_ALERTS_SLACK_CHANNEL_ID}}",
+                "text": "[URGENT RO e-Factura — Ziua {{2.working_days_elapsed}}/5] Factura {{2.numar_factura}} (CUI: {{2.cui_client}}, index SPV: {{2.index_incarcare_spv}}) NU este încă validată în ANAF SPV! Termen legal: 5 zile lucrătoare (RO_CIUS UBL 2.1). Zile rămase: {{2.days_remaining}}."
+              },
+              "filter": {
+                "name": ">= 4 zile lucrătoare în așteptare",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.header.stare}}",
+                      "b": "ok",
+                      "o": "text:notequal"
+                    },
+                    {
+                      "a": "{{4.header.stare}}",
+                      "b": "nok",
+                      "o": "text:notequal"
+                    },
+                    {
+                      "a": "{{2.working_days_elapsed}}",
+                      "b": "4",
+                      "o": "number:greaterorequal"
+                    }
+                  ]
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": -220,
+                  "name": "Alertă urgentă Slack termen 5 zile ANAF SPV"
+                }
+              }
+            },
+            {
+              "id": 7,
+              "module": "email:ActionSendEmail",
+              "version": 8,
+              "parameters": {
+                "account": "{{MAKE_EMAIL_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "to": [
+                  "{{RO_ACCOUNTING_ALERT_EMAIL}}"
+                ],
+                "subject": "[URGENT ANAF SPV] Factura {{2.numar_factura}} la ziua {{2.working_days_elapsed}}/5 fără confirmare",
+                "content": "<p>Bună ziua,</p><p>Factura <strong>{{2.numar_factura}}</strong> (CUI client: {{2.cui_client}}, emisă la {{2.data_emitere}}) a atins <strong>{{2.working_days_elapsed}} zile lucrătoare</strong> fără confirmare finală în ANAF SPV (RO_CIUS UBL 2.1).</p><p>Index încărcare: {{2.index_incarcare_spv}} | Stare curentă: {{4.header.stare}}</p><p>Verificați urgent în Spațiul Privat Virtual pentru a evita amenzile legale.</p>",
+                "contentType": "html"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": -220,
+                  "name": "E-mail escaladare termen 5 zile către contabilitate"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 8,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "https://api.anaf.ro/prod/FCTEL/rest/descarcare?id={{4.header.id_descarcare}}",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{ANAF_SPV_OAUTH_TOKEN}}"
+                  }
+                ],
+                "timeout": 15,
+                "shareCookies": false,
+                "parseResponse": false
+              },
+              "filter": {
+                "name": "Validată ANAF SPV (stare = ok)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.header.stare}}",
+                      "b": "ok",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 0,
+                  "name": "Descarcă arhiva ZIP semnată ANAF SPV"
+                }
+              }
+            },
+            {
+              "id": 9,
+              "module": "google-drive:uploadAFile",
+              "version": 3,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_GOOGLE_DRIVE_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "destination": "drive",
+                "folderId": "{{RO_EFACTURA_ARCHIVE_FOLDER_ID}}",
+                "fileName": "RO_eFactura_{{2.numar_factura}}_{{4.header.id_descarcare}}.zip",
+                "data": "{{8.data}}",
+                "convert": false
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": 0,
+                  "name": "Arhivează ZIP UBL 2.1 + semnătură ANAF pe Drive"
+                }
+              }
+            },
+            {
+              "id": 10,
+              "module": "google-sheets:updateRow",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_GOOGLE_SHEETS_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "spreadsheetId": "{{RO_EFACTURA_LEDGER_SHEET_ID}}",
+                "sheetId": "Facturi_Emise",
+                "rowNumber": "{{2.row_number}}",
+                "values": {
+                  "anaf_status": "accepted",
+                  "id_descarcare": "{{4.header.id_descarcare}}"
+                },
+                "valueInputOption": "USER_ENTERED"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 0,
+                  "name": "Marchează factura accepted în registru"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 11,
+              "module": "email:ActionSendEmail",
+              "version": 8,
+              "parameters": {
+                "account": "{{MAKE_EMAIL_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "to": [
+                  "{{RO_ACCOUNTING_ALERT_EMAIL}}"
+                ],
+                "subject": "[EROARE RO e-Factura] Factura {{2.numar_factura}} respinsă de ANAF SPV",
+                "content": "<p>Atenție,</p><p>Factura <strong>{{2.numar_factura}}</strong> (CUI: {{2.cui_client}}) a fost <strong>RESPINSĂ</strong> de ANAF SPV (validare RO_CIUS UBL 2.1):</p><ul><li>Index încărcare: {{2.index_incarcare_spv}}</li><li>Eroare ANAF: {{4.header.Errors.errorMessage}}</li></ul><p>Corectați fișierul XML și retransmiteți în termenul legal de 5 zile lucrătoare.</p>",
+                "contentType": "html"
+              },
+              "filter": {
+                "name": "Respinsă ANAF SPV (stare = nok)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.header.stare}}",
+                      "b": "nok",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 220,
+                  "name": "Trimite raport de respingere RO_CIUS pe e-mail"
+                }
+              }
+            },
+            {
+              "id": 12,
+              "module": "google-sheets:updateRow",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "{{MAKE_GOOGLE_SHEETS_CONNECTION_ID}}"
+              },
+              "mapper": {
+                "spreadsheetId": "{{RO_EFACTURA_LEDGER_SHEET_ID}}",
+                "sheetId": "Facturi_Emise",
+                "rowNumber": "{{2.row_number}}",
+                "values": {
+                  "anaf_status": "rejected",
+                  "anaf_error": "{{4.header.Errors.errorMessage}}"
+                },
+                "valueInputOption": "USER_ENTERED"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": 220,
+                  "name": "Loghează starea rejected în Google Sheets"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}
